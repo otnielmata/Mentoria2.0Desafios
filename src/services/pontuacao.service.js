@@ -6,7 +6,11 @@ const Pontuacao = require("../models/pontuacao.model");
 const Turma = require("../models/turma.model");
 const User = require("../models/user.model");
 const { logDomainEvent } = require("./audit.service");
-const { syncCouponsForStudents, validatePendingCouponsForStudents } = require("./cupom.service");
+const {
+  getCertificateValidationSourcesByStudentIds,
+  syncCouponsForStudents,
+  validatePendingCouponsForStudents,
+} = require("./cupom.service");
 const { isLeadershipBonusEnabled } = require("./configuration.service");
 const {
   addCalendarDaysInSaoPaulo,
@@ -578,12 +582,35 @@ async function generatePontuacoesForApprovedEnvio(envio, desafio, recipients, op
     await Pontuacao.create(pontuacoesToCreate);
     await logPontuacoesGeradas(envio, desafio, pontuacoesToCreate);
   }
-  await syncCouponsForStudents(alunos, { occurredAt: envio.approvedAt || envio.evaluatedAt || new Date() });
+  const validatedAt = envio.approvedAt || envio.evaluatedAt || new Date();
+  await syncCouponsForStudents(alunos, { occurredAt: validatedAt });
+
+  const validationSourcesByStudent = new Map();
   if (desafio && desafio.certificatePosted === true) {
-    await validatePendingCouponsForStudents(alunos, {
-      desafioId,
-      envioId,
-      validatedAt: envio.approvedAt || envio.evaluatedAt || new Date(),
+    alunos.forEach((alunoId) => {
+      validationSourcesByStudent.set(alunoId, { desafioId, envioId });
+    });
+  } else {
+    const previousCertificateSources = await getCertificateValidationSourcesByStudentIds(alunos);
+    previousCertificateSources.forEach((source, alunoId) => {
+      validationSourcesByStudent.set(alunoId, source);
+    });
+  }
+
+  const validationGroups = new Map();
+  validationSourcesByStudent.forEach((source, alunoId) => {
+    if (!source || !source.desafioId || !source.envioId) return;
+    const groupKey = `${source.desafioId}:${source.envioId}`;
+    const group = validationGroups.get(groupKey) || { source, alunos: [] };
+    group.alunos.push(alunoId);
+    validationGroups.set(groupKey, group);
+  });
+
+  for (const group of validationGroups.values()) {
+    await validatePendingCouponsForStudents(group.alunos, {
+      desafioId: group.source.desafioId,
+      envioId: group.source.envioId,
+      validatedAt,
     });
   }
   return {

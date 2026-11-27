@@ -1,4 +1,5 @@
 const Cupom = require("../models/cupom.model");
+const Desafio = require("../models/desafio.model");
 const PlanoEstudoItem = require("../models/plano-estudo-item.model");
 const Pontuacao = require("../models/pontuacao.model");
 const Turma = require("../models/turma.model");
@@ -410,6 +411,35 @@ async function getHighestLuckyNumber(fallback = 0) {
   return Number.isFinite(highestStoredNumber) ? Math.max(fallback, highestStoredNumber) : fallback;
 }
 
+async function getCertificateValidationSourcesByStudentIds(studentIds = []) {
+  const uniqueStudentIds = [...new Set((studentIds || []).map(getEntityId).filter(Boolean))];
+  if (uniqueStudentIds.length === 0) return new Map();
+
+  const certificateChallenges = await Desafio.find({ certificatePosted: true }).select("_id").lean();
+  const certificateChallengeIds = (certificateChallenges || []).map(getEntityId).filter(Boolean);
+  if (certificateChallengeIds.length === 0) return new Map();
+
+  const certificateScores = await Pontuacao.find({
+    aluno: { $in: uniqueStudentIds },
+    desafio: { $in: certificateChallengeIds },
+    source: { $ne: "pontuacao_extra" },
+  })
+    .select("aluno desafio envio createdAt")
+    .sort({ createdAt: -1, _id: -1 })
+    .lean();
+
+  const sourcesByStudent = new Map();
+  (certificateScores || []).forEach((score) => {
+    const studentId = getEntityId(score && score.aluno);
+    if (!studentId || sourcesByStudent.has(studentId)) return;
+    sourcesByStudent.set(studentId, {
+      desafioId: getEntityId(score.desafio),
+      envioId: getEntityId(score.envio),
+    });
+  });
+  return sourcesByStudent;
+}
+
 async function syncCouponsForStudents(studentIds = [], options = {}) {
   const uniqueStudentIds = [...new Set((studentIds || []).map(getEntityId).filter(Boolean))];
   if (uniqueStudentIds.length === 0) return new Map();
@@ -785,6 +815,7 @@ module.exports = {
   emptyCouponSummary,
   getCouponOverview,
   getCouponSummaryByStudentIds,
+  getCertificateValidationSourcesByStudentIds,
   getStudentCouponSummary,
   listLuckyNumberCoupons,
   listStudentCoupons,

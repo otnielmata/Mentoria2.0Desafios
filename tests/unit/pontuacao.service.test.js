@@ -33,6 +33,7 @@ jest.mock("../../src/services/audit.service", () => ({
 }));
 
 jest.mock("../../src/services/cupom.service", () => ({
+  getCertificateValidationSourcesByStudentIds: jest.fn(),
   syncCouponsForStudents: jest.fn(),
   validatePendingCouponsForStudents: jest.fn(),
 }));
@@ -44,7 +45,11 @@ const Pontuacao = require("../../src/models/pontuacao.model");
 const Turma = require("../../src/models/turma.model");
 const User = require("../../src/models/user.model");
 const { logDomainEvent } = require("../../src/services/audit.service");
-const { syncCouponsForStudents, validatePendingCouponsForStudents } = require("../../src/services/cupom.service");
+const {
+  getCertificateValidationSourcesByStudentIds,
+  syncCouponsForStudents,
+  validatePendingCouponsForStudents,
+} = require("../../src/services/cupom.service");
 const {
   assertNoDuplicateEvidenceScore,
   assertRecurringScoreLimit,
@@ -81,6 +86,7 @@ describe("pontuacao.service MR-94", () => {
     );
     Pilar.findById.mockResolvedValue({ _id: PILAR_ID, name: "Prática", status: "ativo" });
     syncCouponsForStudents.mockResolvedValue(new Map());
+    getCertificateValidationSourcesByStudentIds.mockResolvedValue(new Map());
     validatePendingCouponsForStudents.mockResolvedValue(new Map());
   });
 
@@ -305,6 +311,28 @@ describe("pontuacao.service MR-94", () => {
     expect(validatePendingCouponsForStudents).toHaveBeenCalledWith([OWNER_ID], {
       desafioId: DESAFIO_ID,
       envioId: ENVIO_ID,
+      validatedAt: approvedAt,
+    });
+  });
+
+  it("valida novos cupons usando o certificado já aprovado individualmente pelo aluno", async () => {
+    const approvedAt = new Date("2026-01-26T14:30:00.000Z");
+    const certificateChallengeId = "6814f12ab3f34872f7558f60";
+    const certificateSubmissionId = "6814f12ab3f34872f7558f61";
+
+    getCertificateValidationSourcesByStudentIds.mockResolvedValue(
+      new Map([[OWNER_ID, { desafioId: certificateChallengeId, envioId: certificateSubmissionId }]])
+    );
+
+    await generatePontuacoesForApprovedEnvio(
+      { _id: ENVIO_ID, aluno: OWNER_ID, status: "aprovado", type: "individual", approvedAt },
+      { _id: DESAFIO_ID, points: 30, difficulty: "dificil", certificatePosted: false }
+    );
+
+    expect(getCertificateValidationSourcesByStudentIds).toHaveBeenCalledWith([OWNER_ID]);
+    expect(validatePendingCouponsForStudents).toHaveBeenCalledWith([OWNER_ID], {
+      desafioId: certificateChallengeId,
+      envioId: certificateSubmissionId,
       validatedAt: approvedAt,
     });
   });

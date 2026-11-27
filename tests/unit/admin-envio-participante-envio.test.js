@@ -27,6 +27,7 @@ jest.mock("../../src/services/audit.service", () => ({
 }));
 
 jest.mock("../../src/services/cupom.service", () => ({
+  getCertificateValidationSourcesByStudentIds: jest.fn(),
   syncCouponsForStudents: jest.fn(),
   validatePendingCouponsForStudents: jest.fn(),
 }));
@@ -36,7 +37,11 @@ const ParticipanteEnvio = require("../../src/models/participante-envio.model");
 const Pontuacao = require("../../src/models/pontuacao.model");
 const User = require("../../src/models/user.model");
 const { logDomainEvent } = require("../../src/services/audit.service");
-const { syncCouponsForStudents, validatePendingCouponsForStudents } = require("../../src/services/cupom.service");
+const {
+  getCertificateValidationSourcesByStudentIds,
+  syncCouponsForStudents,
+  validatePendingCouponsForStudents,
+} = require("../../src/services/cupom.service");
 const { evaluateEnvio, listPending, removeParticipant } = require("../../src/services/admin-envio-desafio.service");
 
 const ADMIN_ID = "6814f12ab3f34872f7558f40";
@@ -61,6 +66,7 @@ describe("admin-envio-desafio.service participantes_envio", () => {
       lean: jest.fn().mockResolvedValue([]),
     });
     Pontuacao.create.mockResolvedValue([]);
+    getCertificateValidationSourcesByStudentIds.mockResolvedValue(new Map());
     syncCouponsForStudents.mockResolvedValue(new Map());
     validatePendingCouponsForStudents.mockResolvedValue(new Map());
   });

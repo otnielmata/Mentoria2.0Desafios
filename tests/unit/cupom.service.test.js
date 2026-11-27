@@ -5,6 +5,10 @@ jest.mock("../../src/models/cupom.model", () => ({
   updateOne: jest.fn(),
 }));
 
+jest.mock("../../src/models/desafio.model", () => ({
+  find: jest.fn(),
+}));
+
 jest.mock("../../src/models/plano-estudo-item.model", () => ({
   find: jest.fn(),
 }));
@@ -24,12 +28,14 @@ jest.mock("../../src/models/user.model", () => ({
 }));
 
 const Cupom = require("../../src/models/cupom.model");
+const Desafio = require("../../src/models/desafio.model");
 const PlanoEstudoItem = require("../../src/models/plano-estudo-item.model");
 const Pontuacao = require("../../src/models/pontuacao.model");
 const Turma = require("../../src/models/turma.model");
 const User = require("../../src/models/user.model");
 const {
   distributeLuckyNumbers,
+  getCertificateValidationSourcesByStudentIds,
   getCouponOverview,
   listLuckyNumberCoupons,
   listStudentLuckyNumbers,
@@ -196,6 +202,24 @@ describe("cupom.service", () => {
         title: "Certificado da semana",
       },
     });
+  });
+
+  it("localiza a validação de certificado mais recente de cada aluno", async () => {
+    const certificateDate = new Date("2026-06-24T18:30:00.000Z");
+
+    mockQuery(Desafio.find, [{ _id: DESAFIO_ID }]);
+    mockQuery(Pontuacao.find, [
+      {
+        aluno: STUDENT_ID,
+        desafio: DESAFIO_ID,
+        envio: ENVIO_ID,
+        createdAt: certificateDate,
+      },
+    ]);
+
+    const sources = await getCertificateValidationSourcesByStudentIds([STUDENT_ID]);
+
+    expect(sources.get(STUDENT_ID)).toEqual({ desafioId: DESAFIO_ID, envioId: ENVIO_ID });
   });
 
   it("consolida a visão geral ignorando cupons cancelados", async () => {
