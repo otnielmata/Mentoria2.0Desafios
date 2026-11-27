@@ -29,6 +29,7 @@ const {
   createItem,
   deleteItem,
   getAgenda,
+  listItems,
   updateItem,
 } = require("../../src/services/plano-estudo.service");
 
@@ -165,6 +166,28 @@ describe("plano-estudo.service", () => {
     expect(result.agenda).toHaveLength(2);
     expect(result.agenda[0].source).toBe("mentoria");
     expect(result.agenda[1].source).toBe("pessoal");
+  });
+
+  it("carrega mais de 100 itens para o check-list quando solicitado", async () => {
+    PlanoEstudoItem.countDocuments.mockResolvedValue(101);
+    PlanoEstudoItem.find.mockReturnValue(mockFindChain([
+      {
+        _id: ITEM_ID,
+        aluno: STUDENT_ID,
+        title: "Projeto Final",
+        startAt: new Date("2026-11-26T10:00:00.000Z"),
+        endAt: new Date("2026-11-26T12:00:00.000Z"),
+        plannedDateKey: "2026-11-26",
+        completedAt: null,
+        status: "ativo",
+      },
+    ]));
+
+    const result = await listItems(STUDENT_ID, { limit: 500, page: 1, status: "ativo" });
+
+    expect(result.pagination).toMatchObject({ limit: 500, total: 101, totalPages: 1 });
+    expect(result.itens[0]).toMatchObject({ title: "Projeto Final", plannedDateKey: "2026-11-26", completed: false });
+    expect(PlanoEstudoItem.find.mock.results.at(-1).value.limit).toHaveBeenCalledWith(500);
   });
 
   it("expande a agenda para os dias de transição da grade mensal", () => {

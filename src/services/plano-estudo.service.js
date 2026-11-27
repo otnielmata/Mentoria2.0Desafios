@@ -401,7 +401,9 @@ async function listItems(authenticatedUserId, query = {}) {
   await assertStudent(authenticatedUserId, "Apenas aluno pode consultar itens do plano de estudo.");
 
   const filters = buildStudentItemFilters(authenticatedUserId, query);
-  const { page, limit, skip } = parsePagination(query);
+  // O check-list precisa carregar todos os itens ativos para calcular pendencias,
+  // pontuacao e incluir os planejamentos mais recentes quando ha muitos registros.
+  const { page, limit, skip } = parsePagination(query, { maxLimit: 500 });
   const [total, itens] = await Promise.all([
     PlanoEstudoItem.countDocuments(filters),
     PlanoEstudoItem.find(filters).sort({ startAt: 1 }).skip(skip).limit(limit).lean(),

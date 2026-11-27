@@ -180,9 +180,10 @@ function parsePositiveInteger(value, fieldName, fallback, max = 100) {
   return Math.min(parsed, max);
 }
 
-function parsePagination(query = {}) {
+function parsePagination(query = {}, options = {}) {
+  const maxLimit = Number.isInteger(options.maxLimit) && options.maxLimit > 0 ? options.maxLimit : 100;
   const page = parsePositiveInteger(getFirstValue(query, ["page", "pagina"]), "page", 1, Number.MAX_SAFE_INTEGER);
-  const limit = parsePositiveInteger(getFirstValue(query, ["limit", "perPage", "per_page", "tamanho"]), "limit", 20, 100);
+  const limit = parsePositiveInteger(getFirstValue(query, ["limit", "perPage", "per_page", "tamanho"]), "limit", 20, maxLimit);
 
   return {
     page,

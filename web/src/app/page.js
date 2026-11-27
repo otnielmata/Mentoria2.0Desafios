@@ -4640,6 +4640,7 @@ function StudentChecklistView({ apiClient }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [checklistFilter, setChecklistFilter] = useState("pendentes");
+  const [checklistHistoryPage, setChecklistHistoryPage] = useState(1);
   const [updatingItemId, setUpdatingItemId] = useState("");
 
   async function load() {
@@ -4659,7 +4660,21 @@ function StudentChecklistView({ apiClient }) {
     load();
   }, [apiClient]);
 
+  useEffect(() => {
+    setChecklistHistoryPage(1);
+  }, [items.length]);
+
   const checklistSummary = useMemo(() => buildChecklistSummaryViewModel(items), [items]);
+  const checklistHistoryPagination = useMemo(() => {
+    const total = checklistSummary.semanas.length;
+    const totalPages = total > 0 ? Math.ceil(total / LIST_PAGE_SIZE) : 0;
+    const page = Math.min(checklistHistoryPage, Math.max(totalPages, 1));
+    return { page, limit: LIST_PAGE_SIZE, total, totalPages };
+  }, [checklistHistoryPage, checklistSummary.semanas.length]);
+  const visibleChecklistHistory = useMemo(() => {
+    const start = (checklistHistoryPagination.page - 1) * LIST_PAGE_SIZE;
+    return checklistSummary.semanas.slice(start, start + LIST_PAGE_SIZE);
+  }, [checklistHistoryPagination.page, checklistSummary.semanas]);
   const totalPendingTasks = Math.max(checklistSummary.totalTarefas - checklistSummary.tarefasConcluidas, 0);
   const tarefasPorData = useMemo(
     () =>
@@ -4789,7 +4804,7 @@ function StudentChecklistView({ apiClient }) {
               </tr>
             </thead>
             <tbody>
-              {checklistSummary.semanas.map((semana) => (
+              {visibleChecklistHistory.map((semana) => (
                 <tr key={semana.dataPlanejada || `${semana.inicio}-${semana.fim}`}>
                   <td>{formatCalendarDate(`${semana.dataPlanejada || semana.inicio}T00:00:00`)}</td>
                   <td>{semana.concluidoNoDia && semana.dataConclusao ? formatCalendarDate(`${semana.dataConclusao}T00:00:00`) : "Ainda não concluído"}</td>
@@ -4804,6 +4819,11 @@ function StudentChecklistView({ apiClient }) {
             </tbody>
           </table>
         ) : null}
+        <PaginationControls
+          label="Paginação do histórico do check-list"
+          onPageChange={setChecklistHistoryPage}
+          pagination={checklistHistoryPagination}
+        />
       </section>
 
       <section className="panel">
