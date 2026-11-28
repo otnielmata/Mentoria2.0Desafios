@@ -1949,7 +1949,7 @@ function AdminCouponsView({ apiClient }) {
             {luckyCouponRows.map((row) => (
               <tr key={row.id}>
                 <td>{row.temNumeroSorte ? `#${formatNumber(row.numeroSorte)}` : "-"}</td>
-                <td>#{formatNumber(row.numero)}</td>
+                <td>#{formatNumber(row.ordemSorteio || row.numero)}</td>
                 <td>
                   <strong>{row.aluno ? row.aluno.name : "Aluno não informado"}</strong>
                   <div className="muted">{row.aluno ? row.aluno.email : "-"}</div>
