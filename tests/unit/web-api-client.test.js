@@ -74,6 +74,18 @@ describe("web api client MR-97", () => {
     );
   });
 
+  it("não reutiliza respostas antigas nas consultas GET", async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(200, { ok: true }));
+    const client = createApiClient({ fetchImpl });
+
+    await client.request({ method: "GET", path: "/cupons/alunos" });
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/api/cupons/alunos",
+      expect.objectContaining({ method: "GET", cache: "no-store" })
+    );
+  });
+
   it("expõe erro padronizado para outras falhas da API", async () => {
     const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(409, { message: "Conflito", code: "CONFLICT" }));
     const client = createApiClient({ fetchImpl });

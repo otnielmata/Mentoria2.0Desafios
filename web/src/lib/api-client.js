@@ -81,6 +81,7 @@ function createApiClient(options = {}) {
       method,
       headers,
       body: requestOptions.body && typeof requestOptions.body !== "string" ? JSON.stringify(requestOptions.body) : requestOptions.body,
+      ...(method === "GET" && requestOptions.cache === undefined ? { cache: "no-store" } : {}),
     };
     let response;
     async function fetchWithTimeout() {
