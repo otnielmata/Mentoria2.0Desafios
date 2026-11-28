@@ -1206,7 +1206,7 @@ function HomeView({ apiClient, user }) {
         <div className="panel-header">
           <div>
             <h2>Meus cupons</h2>
-            <p className="muted">A cada 10 pontos você conquista 1 cupom. Eles ficam pendentes até a aprovação de um desafio com certificado postado.</p>
+            <p className="muted">A cada 10 pontos conquistados nos desafios, você conquista 1 cupom. Eles ficam pendentes até a aprovação de um desafio com certificado postado.</p>
           </div>
         </div>
         <div className="status-grid">
