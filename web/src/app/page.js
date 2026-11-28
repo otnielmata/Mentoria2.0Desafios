@@ -1770,7 +1770,7 @@ function AdminStudentsView({ apiClient }) {
 function AdminCouponsView({ apiClient }) {
   const [rows, setRows] = useState([]);
   const [luckyCouponRows, setLuckyCouponRows] = useState([]);
-  const [filters, setFilters] = useState({ search: "" });
+  const [filters, setFilters] = useState({ search: "", luckyNumber: "" });
   const [pagination, setPagination] = useState(getPagination());
   const [luckyCouponPagination, setLuckyCouponPagination] = useState(getPagination());
   const [luckyCouponSummary, setLuckyCouponSummary] = useState({});
@@ -1792,6 +1792,7 @@ function AdminCouponsView({ apiClient }) {
       limit: LIST_PAGE_SIZE,
       page: nextPage,
       search: nextFilters.search,
+      luckyNumber: nextFilters.luckyNumber,
     });
   }
 
@@ -1826,6 +1827,11 @@ function AdminCouponsView({ apiClient }) {
   async function applyFilters(event) {
     event.preventDefault();
     await load(filters, 1, 1);
+  }
+
+  async function applyLuckyNumberFilter(event) {
+    event.preventDefault();
+    await load(filters, pagination.page || 1, 1);
   }
 
   async function goToPage(page) {
@@ -1919,6 +1925,20 @@ function AdminCouponsView({ apiClient }) {
         </div>
         <Notice message={feedback} />
         <Notice message={error} type="error" />
+        <form className="toolbar" onSubmit={applyLuckyNumberFilter}>
+          <label className="field">
+            <span>Filtrar por número da sorte</span>
+            <input
+              inputMode="numeric"
+              min="1"
+              onChange={(event) => updateFilter("luckyNumber", event.target.value)}
+              placeholder="Ex.: 123"
+              type="number"
+              value={filters.luckyNumber}
+            />
+          </label>
+          <IconButton icon="filter_alt" label="Filtrar por número da sorte" type="submit" />
+        </form>
         <div className="metrics">
           <div className="metric">
             <span className="muted">Cupons validados</span>

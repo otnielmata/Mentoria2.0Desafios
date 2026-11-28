@@ -333,6 +333,7 @@ module.exports = {
   parseOptionalObjectId,
   parseOptionalUrl,
   parseOptionalText,
+  parsePositiveInteger,
   parsePagination,
   parsePassword,
   parsePersonName,

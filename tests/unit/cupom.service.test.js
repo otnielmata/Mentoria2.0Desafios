@@ -595,4 +595,34 @@ describe("cupom.service", () => {
       }),
     ]);
   });
+
+  it("filtra a listagem global pelo número da sorte", async () => {
+    User.findById.mockResolvedValue({ _id: "6814f12ab3f34872f7558f99", role: "professor" });
+    mockQuery(User.find, [
+      { _id: STUDENT_ID, name: "Ana", email: "ana@email.com", role: "aluno", status: "ativo" },
+      { _id: OTHER_STUDENT_ID, name: "Bruno", email: "bruno@email.com", role: "aluno", status: "ativo" },
+    ]);
+    mockQuery(Cupom.find, [
+      {
+        _id: "cupom-1",
+        aluno: STUDENT_ID,
+        ordinal: 1,
+        milestonePoints: 10,
+        status: "validado",
+        luckyNumber: 12,
+        conqueredAt: "2026-06-20T10:00:00.000Z",
+        validatedAt: "2026-06-24T10:00:00.000Z",
+      },
+    ]);
+
+    const result = await listLuckyNumberCoupons("6814f12ab3f34872f7558f99", { luckyNumber: "12", page: "1", limit: "10" });
+
+    expect(Cupom.find).toHaveBeenCalledWith({
+      aluno: { $in: [STUDENT_ID, OTHER_STUDENT_ID] },
+      status: "validado",
+      luckyNumber: 12,
+    });
+    expect(result).toMatchObject({ total: 1, resumo: { totalCuponsValidados: 1 } });
+    expect(result.cupons).toEqual([expect.objectContaining({ numeroSorte: 12, aluno: expect.objectContaining({ id: STUDENT_ID }) })]);
+  });
 });

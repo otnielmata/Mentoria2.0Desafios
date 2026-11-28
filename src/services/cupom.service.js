@@ -12,6 +12,7 @@ const {
   normalizeText,
   omitUndefined,
   parseOptionalText,
+  parsePositiveInteger,
   parsePagination,
   toIsoDate,
 } = require("./domain-utils");
@@ -871,6 +872,8 @@ async function listLuckyNumberCoupons(authenticatedUserId, query = {}) {
   await assertAdmin(authenticatedUserId);
 
   const filters = buildStudentFilters(query);
+  const requestedLuckyNumber = query.luckyNumber !== undefined ? query.luckyNumber : query.numeroSorte;
+  const luckyNumber = parsePositiveInteger(requestedLuckyNumber, "Número da sorte", undefined, Number.MAX_SAFE_INTEGER);
   const students = await User.find(filters).select("name email role status").lean();
   const studentsById = new Map((students || []).map((student) => [getEntityId(student), student]));
   const studentIds = Array.from(studentsById.keys());
@@ -888,10 +891,13 @@ async function listLuckyNumberCoupons(authenticatedUserId, query = {}) {
     };
   }
 
-  const validatedCoupons = await Cupom.find({
+  const couponFilters = {
     aluno: { $in: studentIds },
     status: VALIDATED_STATUS,
-  })
+  };
+  if (luckyNumber !== undefined) couponFilters.luckyNumber = luckyNumber;
+
+  const validatedCoupons = await Cupom.find(couponFilters)
     .sort({ validatedAt: 1, conqueredAt: 1, luckyNumber: 1, _id: 1 })
     .lean();
   const rows = (validatedCoupons || [])

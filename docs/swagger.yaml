@@ -911,6 +911,13 @@ paths:
       security:
         - bearerAuth: []
       summary: Lista global cupom por cupom dos cupons validados com seus números da sorte
+      parameters:
+        - in: query
+          name: luckyNumber
+          schema:
+            type: integer
+            minimum: 1
+          description: Filtra pelo número da sorte já distribuído
       responses:
         "200":
           description: Lista global dos cupons validados retornada
