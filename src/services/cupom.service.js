@@ -1,5 +1,6 @@
 const Cupom = require("../models/cupom.model");
 const Desafio = require("../models/desafio.model");
+require("../models/envio-desafio.model");
 const PlanoEstudoItem = require("../models/plano-estudo-item.model");
 const Pontuacao = require("../models/pontuacao.model");
 const Turma = require("../models/turma.model");
