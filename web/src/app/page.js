@@ -1774,8 +1774,10 @@ function AdminCouponsView({ apiClient }) {
   const [pagination, setPagination] = useState(getPagination());
   const [luckyCouponPagination, setLuckyCouponPagination] = useState(getPagination());
   const [luckyCouponSummary, setLuckyCouponSummary] = useState({});
+  const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [shuffling, setShuffling] = useState(false);
 
   function buildCouponsPath(nextFilters = filters, nextPage = pagination.page || 1) {
     return buildListPath("/cupons/alunos", {
@@ -1834,6 +1836,26 @@ function AdminCouponsView({ apiClient }) {
     await load(filters, pagination.page || 1, page);
   }
 
+  async function shuffleLuckyNumberCoupons() {
+    setFeedback("");
+    setError("");
+    setShuffling(true);
+    try {
+      const result = await apiClient.request({ method: "POST", path: "/cupons/distribuicao/numeros-sorte/embaralhar" });
+      const resumo = (result && result.resumo) || {};
+      setFeedback(
+        Number(resumo.cuponsEmbaralhados || 0) > 0
+          ? `Sequência embaralhada: ${formatNumber(resumo.cuponsEmbaralhados)} cupom(ns) de ${formatNumber(resumo.alunosNaFila)} aluno(s). Agora você pode distribuir os números da sorte.`
+          : "Não há cupons validados aguardando distribuição para embaralhar."
+      );
+      await load(filters, pagination.page || 1, luckyCouponPagination.page || 1);
+    } catch (shuffleError) {
+      setError(getErrorMessage(shuffleError));
+    } finally {
+      setShuffling(false);
+    }
+  }
+
   return (
     <div className="content">
       <section className="panel">
@@ -1888,9 +1910,15 @@ function AdminCouponsView({ apiClient }) {
         <div className="panel-header">
           <div>
             <h2>Listagem global dos números da sorte</h2>
-            <p className="muted">Relação cupom por cupom em ordem de validação, com o número da sorte de cada registro.</p>
+            <p className="muted">Embaralhe a fila antes de distribuir para alternar os alunos e reduzir nomes consecutivos.</p>
           </div>
+          <button className="button secondary with-icon" disabled={loading || shuffling} onClick={shuffleLuckyNumberCoupons} type="button">
+            <ButtonIcon name="shuffle" />
+            {shuffling ? "Embaralhando..." : "Embaralhar sequência"}
+          </button>
         </div>
+        <Notice message={feedback} />
+        <Notice message={error} type="error" />
         <div className="metrics">
           <div className="metric">
             <span className="muted">Cupons validados</span>

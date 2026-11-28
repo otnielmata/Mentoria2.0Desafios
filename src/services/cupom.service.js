@@ -56,6 +56,84 @@ function sortLuckyNumberCouponsByDate(left, right) {
   return sortValidatedCouponsForLuckyNumber(left, right);
 }
 
+function getLuckyNumberOrder(coupon) {
+  const order = Number(coupon && coupon.luckyNumberOrder);
+  return Number.isInteger(order) && order > 0 ? order : null;
+}
+
+function sortLuckyNumberCouponsForDraw(left, right) {
+  const leftOrder = getLuckyNumberOrder(left);
+  const rightOrder = getLuckyNumberOrder(right);
+  if (leftOrder !== null || rightOrder !== null) {
+    if (leftOrder === null) return 1;
+    if (rightOrder === null) return -1;
+    if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+  }
+  return sortLuckyNumberCouponsByDate(left, right);
+}
+
+function shuffleArray(items = []) {
+  const shuffled = [...items];
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
+  }
+  return shuffled;
+}
+
+function buildLuckyNumberDrawQueue(coupons = []) {
+  const couponsByStudent = new Map();
+  (coupons || []).forEach((coupon) => {
+    const studentId = getEntityId(coupon && coupon.aluno);
+    if (!studentId) return;
+    const studentCoupons = couponsByStudent.get(studentId) || [];
+    studentCoupons.push(coupon);
+    couponsByStudent.set(studentId, studentCoupons);
+  });
+
+  couponsByStudent.forEach((studentCoupons, studentId) => {
+    couponsByStudent.set(studentId, shuffleArray(studentCoupons));
+  });
+
+  let studentIds = shuffleArray(Array.from(couponsByStudent.keys()));
+  const queue = [];
+  let previousStudentId = null;
+  while (studentIds.length > 0) {
+    studentIds = shuffleArray(studentIds);
+    if (studentIds.length > 1 && studentIds[0] === previousStudentId) {
+      [studentIds[0], studentIds[1]] = [studentIds[1], studentIds[0]];
+    }
+    studentIds.forEach((studentId) => {
+      const studentCoupons = couponsByStudent.get(studentId) || [];
+      const coupon = studentCoupons.shift();
+      if (coupon) queue.push(coupon);
+    });
+    previousStudentId = queue.length > 0 ? getEntityId(queue[queue.length - 1].aluno) : null;
+    studentIds = studentIds.filter((studentId) => (couponsByStudent.get(studentId) || []).length > 0);
+  }
+
+  return queue;
+}
+
+async function persistLuckyNumberDrawQueue(coupons = [], shuffledAt = new Date()) {
+  const queue = buildLuckyNumberDrawQueue(coupons);
+  for (const [index, coupon] of queue.entries()) {
+    const luckyNumberOrder = index + 1;
+    await Cupom.updateOne(
+      { _id: coupon._id, status: VALIDATED_STATUS, luckyNumber: null },
+      {
+        $set: {
+          luckyNumberOrder,
+          luckyNumberShuffledAt: shuffledAt,
+        },
+      }
+    );
+    coupon.luckyNumberOrder = luckyNumberOrder;
+    coupon.luckyNumberShuffledAt = shuffledAt;
+  }
+  return queue;
+}
+
 function pad(value) {
   return String(value).padStart(2, "0");
 }
@@ -248,6 +326,8 @@ function serializeCupom(cupom) {
     numeroSorte: luckyNumber,
     luckyNumberAssignedAt: toIsoDate(cupom.luckyNumberAssignedAt),
     numeroSorteDistribuidoEm: toIsoDate(cupom.luckyNumberAssignedAt),
+    luckyNumberOrder: getLuckyNumberOrder(cupom),
+    ordemSorteio: getLuckyNumberOrder(cupom),
     pending: status === PENDING_STATUS,
     pendente: status === PENDING_STATUS,
     validated: status === VALIDATED_STATUS,
@@ -480,6 +560,8 @@ async function syncCouponsForStudents(studentIds = [], options = {}) {
             validatedByEnvio: null,
             luckyNumber: null,
             luckyNumberAssignedAt: null,
+            luckyNumberOrder: null,
+            luckyNumberShuffledAt: null,
             canceledAt: null,
           });
         } catch (error) {
@@ -502,6 +584,8 @@ async function syncCouponsForStudents(studentIds = [], options = {}) {
               validatedByEnvio: null,
               luckyNumber: null,
               luckyNumberAssignedAt: null,
+              luckyNumberOrder: null,
+              luckyNumberShuffledAt: null,
               canceledAt: null,
             },
           }
@@ -522,6 +606,8 @@ async function syncCouponsForStudents(studentIds = [], options = {}) {
             validatedByEnvio: null,
             luckyNumber: null,
             luckyNumberAssignedAt: null,
+            luckyNumberOrder: null,
+            luckyNumberShuffledAt: null,
           },
         }
       );
@@ -576,6 +662,8 @@ async function validatePendingCouponsForStudents(studentIds = [], options = {}) 
         validatedByEnvio: options.envioId || null,
         luckyNumber: null,
         luckyNumberAssignedAt: null,
+        luckyNumberOrder: null,
+        luckyNumberShuffledAt: null,
         canceledAt: null,
       },
     }
@@ -593,9 +681,14 @@ async function distributeLuckyNumbers(authenticatedUserId) {
   })
     .sort({ validatedAt: 1, conqueredAt: 1, createdAt: 1, _id: 1 })
     .lean();
-  const sortedCoupons = (validatedCoupons || []).slice().sort(sortValidatedCouponsForLuckyNumber);
-  const alreadyDistributedCoupons = sortedCoupons.filter((coupon) => hasLuckyNumber(coupon));
-  const pendingCoupons = sortedCoupons.filter((coupon) => !hasLuckyNumber(coupon));
+  const alreadyDistributedCoupons = (validatedCoupons || []).filter((coupon) => hasLuckyNumber(coupon));
+  let pendingCoupons = (validatedCoupons || []).filter((coupon) => !hasLuckyNumber(coupon));
+  if (pendingCoupons.some((coupon) => getLuckyNumberOrder(coupon) === null)) {
+    pendingCoupons = await persistLuckyNumberDrawQueue(pendingCoupons, distributedAt);
+  } else {
+    pendingCoupons = pendingCoupons.slice().sort(sortLuckyNumberCouponsForDraw);
+  }
+  const sortedCoupons = [...alreadyDistributedCoupons, ...pendingCoupons];
   let nextLuckyNumber = alreadyDistributedCoupons.reduce((highest, coupon) => Math.max(highest, Number(coupon.luckyNumber || 0)), 0);
 
   for (const coupon of pendingCoupons) {
@@ -630,7 +723,7 @@ async function distributeLuckyNumbers(authenticatedUserId) {
     .populate({ path: "aluno", select: "name email role status" })
     .sort({ validatedAt: 1, conqueredAt: 1, luckyNumber: 1, _id: 1 })
     .lean();
-  const serializedLuckyNumberCoupons = (luckyNumberCoupons || []).slice().sort(sortLuckyNumberCouponsByDate).map(serializeLuckyNumberCoupon);
+  const serializedLuckyNumberCoupons = (luckyNumberCoupons || []).slice().sort(sortLuckyNumberCouponsForDraw).map(serializeLuckyNumberCoupon);
   const latestDistributionDate = serializedLuckyNumberCoupons.reduce((latest, coupon) => {
     if (!coupon.numeroSorteDistribuidoEm) return latest;
     if (!latest) return coupon.numeroSorteDistribuidoEm;
@@ -651,6 +744,28 @@ async function distributeLuckyNumbers(authenticatedUserId) {
       alunoId: studentId,
       cupons: summaries.get(studentId) || emptyCouponSummary(),
     })),
+  };
+}
+
+async function shuffleLuckyNumberCoupons(authenticatedUserId) {
+  await assertAdmin(authenticatedUserId);
+
+  const shuffledAt = new Date();
+  const pendingCoupons = await Cupom.find({
+    status: VALIDATED_STATUS,
+    luckyNumber: null,
+  })
+    .sort({ validatedAt: 1, conqueredAt: 1, createdAt: 1, _id: 1 })
+    .lean();
+  const queue = await persistLuckyNumberDrawQueue(pendingCoupons || [], shuffledAt);
+  const studentIds = [...new Set(queue.map((coupon) => getEntityId(coupon && coupon.aluno)).filter(Boolean))];
+
+  return {
+    resumo: {
+      cuponsEmbaralhados: queue.length,
+      alunosNaFila: studentIds.length,
+      embaralhadoEm: queue.length > 0 ? shuffledAt.toISOString() : null,
+    },
   };
 }
 
@@ -784,7 +899,7 @@ async function listLuckyNumberCoupons(authenticatedUserId, query = {}) {
       ...coupon,
       aluno: studentsById.get(getEntityId(coupon && coupon.aluno)) || coupon.aluno,
     }))
-    .sort(sortLuckyNumberCouponsByDate)
+    .sort(sortLuckyNumberCouponsForDraw)
     .map(serializeLuckyNumberCoupon);
   const { page, limit, skip } = parsePagination(query);
   const paginatedRows = rows.slice(skip, skip + limit);
@@ -820,6 +935,7 @@ module.exports = {
   listLuckyNumberCoupons,
   listStudentCoupons,
   listStudentLuckyNumbers,
+  shuffleLuckyNumberCoupons,
   syncCouponsForStudents,
   validatePendingCouponsForStudents,
 };

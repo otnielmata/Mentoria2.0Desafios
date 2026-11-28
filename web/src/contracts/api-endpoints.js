@@ -229,6 +229,15 @@ const WEB_API_ENDPOINTS = [
     roles: ["professor", "admin"],
   },
   {
+    key: "admin.coupons.shuffleLuckyNumbers",
+    feature: "Cupons",
+    screen: "Cupons dos alunos",
+    menu: "Cupons",
+    method: "POST",
+    path: "/cupons/distribuicao/numeros-sorte/embaralhar",
+    roles: ["professor", "admin"],
+  },
+  {
     key: "admin.coupons.list",
     feature: "Cupons",
     screen: "Cupons dos alunos",

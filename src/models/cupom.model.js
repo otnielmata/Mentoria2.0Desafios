@@ -18,6 +18,8 @@ const cupomSchema = new mongoose.Schema(
     validatedByEnvio: { type: mongoose.Schema.Types.ObjectId, ref: "EnvioDesafio", default: null, index: true },
     luckyNumber: { type: Number, default: null, min: 1 },
     luckyNumberAssignedAt: { type: Date, default: null, index: true },
+    luckyNumberOrder: { type: Number, default: null, min: 1, index: true },
+    luckyNumberShuffledAt: { type: Date, default: null, index: true },
     canceledAt: { type: Date, default: null, index: true },
   },
   {

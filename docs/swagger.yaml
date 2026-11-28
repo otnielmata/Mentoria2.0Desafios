@@ -921,10 +921,21 @@ paths:
       tags: [Admin]
       security:
         - bearerAuth: []
-      summary: Distribui os números da sorte para todos os cupons validados em ordem de data
+      summary: Distribui os números da sorte para todos os cupons validados usando a fila embaralhada por aluno
       responses:
         "200":
           description: Distribuição concluída
+        "403":
+          description: Perfil sem permissão
+  /api/cupons/distribuicao/numeros-sorte/embaralhar:
+    post:
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      summary: Embaralha a fila de cupons validados priorizando alunos diferentes em sequência
+      responses:
+        "200":
+          description: Fila de cupons embaralhada e salva para a próxima distribuição
         "403":
           description: Perfil sem permissão
   /api/admin/dashboard:

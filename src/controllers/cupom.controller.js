@@ -18,6 +18,15 @@ async function distributeLuckyNumbers(req, res, next) {
   }
 }
 
+async function shuffleLuckyNumberCoupons(req, res, next) {
+  try {
+    const result = await cupomService.shuffleLuckyNumberCoupons(req.user.id);
+    return res.status(200).json(result);
+  } catch (error) {
+    return next(error);
+  }
+}
+
 async function listLuckyNumberStudents(req, res, next) {
   try {
     const result = await cupomService.listStudentLuckyNumbers(req.user.id, req.query);
@@ -38,6 +47,7 @@ async function listLuckyNumberCoupons(req, res, next) {
 
 module.exports = {
   distributeLuckyNumbers,
+  shuffleLuckyNumberCoupons,
   listLuckyNumberCoupons,
   listLuckyNumberStudents,
   listStudents,

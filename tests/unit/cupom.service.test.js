@@ -39,6 +39,7 @@ const {
   getCouponOverview,
   listLuckyNumberCoupons,
   listStudentLuckyNumbers,
+  shuffleLuckyNumberCoupons,
   syncCouponsForStudents,
   validatePendingCouponsForStudents,
 } = require("../../src/services/cupom.service");
@@ -185,6 +186,8 @@ describe("cupom.service", () => {
           validatedByEnvio: ENVIO_ID,
           luckyNumber: null,
           luckyNumberAssignedAt: null,
+          luckyNumberOrder: null,
+          luckyNumberShuffledAt: null,
           canceledAt: null,
         },
       }
@@ -289,6 +292,7 @@ describe("cupom.service", () => {
         status: "validado",
         conqueredAt: "2026-06-19T10:00:00.000Z",
         validatedAt: "2026-06-24T10:00:00.000Z",
+        luckyNumberOrder: 1,
       },
     ]);
     mockQuery(Cupom.find, [
@@ -367,6 +371,41 @@ describe("cupom.service", () => {
         expect.objectContaining({ id: "cupom-2", numeroSorte: 7, distribuido: true }),
       ])
     );
+  });
+
+  it("embaralha a fila por rodadas de alunos antes da distribuição", async () => {
+    User.findById.mockResolvedValue({ _id: "6814f12ab3f34872f7558f99", role: "admin" });
+    const randomSpy = jest.spyOn(Math, "random").mockReturnValue(0);
+    mockQuery(Cupom.find, [
+      { _id: "cupom-a1", aluno: STUDENT_ID, status: "validado", luckyNumber: null },
+      { _id: "cupom-a2", aluno: STUDENT_ID, status: "validado", luckyNumber: null },
+      { _id: "cupom-b1", aluno: OTHER_STUDENT_ID, status: "validado", luckyNumber: null },
+      { _id: "cupom-b2", aluno: OTHER_STUDENT_ID, status: "validado", luckyNumber: null },
+      { _id: "cupom-c1", aluno: DESAFIO_ID, status: "validado", luckyNumber: null },
+    ]);
+
+    try {
+      const result = await shuffleLuckyNumberCoupons("6814f12ab3f34872f7558f99");
+
+      expect(Cupom.updateOne).toHaveBeenCalledTimes(5);
+      expect(Cupom.updateOne.mock.calls.map(([, update]) => update.$set.luckyNumberOrder)).toEqual([1, 2, 3, 4, 5]);
+      const studentByCoupon = {
+        "cupom-a1": STUDENT_ID,
+        "cupom-a2": STUDENT_ID,
+        "cupom-b1": OTHER_STUDENT_ID,
+        "cupom-b2": OTHER_STUDENT_ID,
+        "cupom-c1": DESAFIO_ID,
+      };
+      const orderedStudents = Cupom.updateOne.mock.calls.map(([filter]) => studentByCoupon[filter._id]);
+      expect(orderedStudents).toHaveLength(5);
+      orderedStudents.forEach((studentId, index) => {
+        if (index === 0) return;
+        expect(studentId).not.toBe(orderedStudents[index - 1]);
+      });
+      expect(result.resumo).toMatchObject({ cuponsEmbaralhados: 5, alunosNaFila: 3 });
+    } finally {
+      randomSpy.mockRestore();
+    }
   });
 
   it("lista por aluno os números da sorte já distribuídos", async () => {

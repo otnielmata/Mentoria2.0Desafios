@@ -11,6 +11,8 @@ router.get("/cupons/alunos", authMiddleware, authorizeRoles(adminRoles), cupomCo
 router.get("/admin/cupons/alunos", authMiddleware, authorizeRoles(adminRoles), cupomController.listStudents);
 router.get("/cupons/numeros-sorte", authMiddleware, authorizeRoles(adminRoles), cupomController.listLuckyNumberCoupons);
 router.get("/admin/cupons/numeros-sorte", authMiddleware, authorizeRoles(adminRoles), cupomController.listLuckyNumberCoupons);
+router.post("/cupons/distribuicao/numeros-sorte/embaralhar", authMiddleware, authorizeRoles(adminRoles), cupomController.shuffleLuckyNumberCoupons);
+router.post("/admin/cupons/distribuicao/numeros-sorte/embaralhar", authMiddleware, authorizeRoles(adminRoles), cupomController.shuffleLuckyNumberCoupons);
 router.post("/cupons/distribuicao/numeros-sorte", authMiddleware, authorizeRoles(adminRoles), cupomController.distributeLuckyNumbers);
 router.post("/admin/cupons/distribuicao/numeros-sorte", authMiddleware, authorizeRoles(adminRoles), cupomController.distributeLuckyNumbers);
 router.get("/relatorios/cupons-sorte", authMiddleware, authorizeRoles(adminRoles), cupomController.listLuckyNumberStudents);
