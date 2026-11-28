@@ -410,81 +410,9 @@ describe("cupom.service", () => {
 
   it("lista por aluno os números da sorte já distribuídos", async () => {
     User.findById.mockResolvedValue({ _id: "6814f12ab3f34872f7558f99", role: "professor" });
-    User.countDocuments.mockResolvedValue(2);
     mockQuery(User.find, [
       { _id: STUDENT_ID, name: "Ana", email: "ana@email.com", role: "aluno", status: "ativo" },
       { _id: OTHER_STUDENT_ID, name: "Bruno", email: "bruno@email.com", role: "aluno", status: "ativo" },
-    ]);
-    mockQuery(Pontuacao.find, [
-      { aluno: STUDENT_ID, pontos: 20 },
-      { aluno: OTHER_STUDENT_ID, pontos: 10 },
-    ]);
-    mockQuery(PlanoEstudoItem.find, []);
-    mockQuery(Cupom.find, [
-      {
-        _id: "cupom-2",
-        aluno: STUDENT_ID,
-        ordinal: 2,
-        milestonePoints: 20,
-        status: "validado",
-        conqueredAt: "2026-06-20T10:00:00.000Z",
-        validatedAt: "2026-06-24T10:00:00.000Z",
-        luckyNumber: 12,
-        luckyNumberAssignedAt: "2026-06-26T10:00:00.000Z",
-      },
-      {
-        _id: "cupom-1",
-        aluno: STUDENT_ID,
-        ordinal: 1,
-        milestonePoints: 10,
-        status: "validado",
-        conqueredAt: "2026-06-18T10:00:00.000Z",
-        validatedAt: "2026-06-22T10:00:00.000Z",
-        luckyNumber: 4,
-        luckyNumberAssignedAt: "2026-06-26T10:00:00.000Z",
-      },
-      {
-        _id: "cupom-3",
-        aluno: OTHER_STUDENT_ID,
-        ordinal: 1,
-        milestonePoints: 10,
-        status: "validado",
-        conqueredAt: "2026-06-21T10:00:00.000Z",
-        validatedAt: "2026-06-23T10:00:00.000Z",
-      },
-    ]);
-    mockQuery(Cupom.find, [
-      {
-        _id: "cupom-2",
-        aluno: STUDENT_ID,
-        ordinal: 2,
-        milestonePoints: 20,
-        status: "validado",
-        conqueredAt: "2026-06-20T10:00:00.000Z",
-        validatedAt: "2026-06-24T10:00:00.000Z",
-        luckyNumber: 12,
-        luckyNumberAssignedAt: "2026-06-26T10:00:00.000Z",
-      },
-      {
-        _id: "cupom-1",
-        aluno: STUDENT_ID,
-        ordinal: 1,
-        milestonePoints: 10,
-        status: "validado",
-        conqueredAt: "2026-06-18T10:00:00.000Z",
-        validatedAt: "2026-06-22T10:00:00.000Z",
-        luckyNumber: 4,
-        luckyNumberAssignedAt: "2026-06-26T10:00:00.000Z",
-      },
-      {
-        _id: "cupom-3",
-        aluno: OTHER_STUDENT_ID,
-        ordinal: 1,
-        milestonePoints: 10,
-        status: "validado",
-        conqueredAt: "2026-06-21T10:00:00.000Z",
-        validatedAt: "2026-06-23T10:00:00.000Z",
-      },
     ]);
     mockQuery(Cupom.find, [
       {
@@ -539,6 +467,7 @@ describe("cupom.service", () => {
         numerosDaSorte: [],
       }),
     ]);
+    expect(Pontuacao.find).not.toHaveBeenCalled();
   });
 
   it("lista globalmente os cupons validados com status de distribuição", async () => {

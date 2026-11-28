@@ -844,17 +844,11 @@ async function listStudentLuckyNumbers(authenticatedUserId, query = {}) {
 
   const filters = buildStudentFilters(query);
   const { page, limit, skip } = parsePagination(query);
-  const [total, students] = await Promise.all([
-    User.countDocuments(filters),
-    User.find(filters).sort({ name: 1 }).skip(skip).limit(limit).lean(),
-  ]);
+  const students = await User.find(filters).sort({ name: 1 }).lean();
   const studentIds = (students || []).map((student) => getEntityId(student)).filter(Boolean);
-  const summaries = await getCouponSummaryByStudentIds(studentIds, { sync: true });
-
-  return {
-    total,
-    pagination: buildPagination(total, page, limit),
-    alunos: (students || []).map((student) => {
+  const summaries = await getCouponSummaryByStudentIds(studentIds, { sync: false });
+  const rows = (students || [])
+    .map((student) => {
       const summary = summaries.get(getEntityId(student)) || emptyCouponSummary();
       return {
         aluno: serializeAluno(student),
@@ -865,7 +859,20 @@ async function listStudentLuckyNumbers(authenticatedUserId, query = {}) {
         ultimaDistribuicaoEm: summary.ultimoNumeroSorteDistribuidoEm,
         cupons: summary,
       };
-    }),
+    })
+    .sort((left, right) => {
+      const luckyNumberDifference = Number(right.totalNumerosSorte || 0) - Number(left.totalNumerosSorte || 0);
+      if (luckyNumberDifference !== 0) return luckyNumberDifference;
+      const leftName = String((left.aluno && left.aluno.name) || "");
+      const rightName = String((right.aluno && right.aluno.name) || "");
+      return leftName.localeCompare(rightName, "pt-BR");
+    });
+  const paginatedRows = rows.slice(skip, skip + limit);
+
+  return {
+    total: rows.length,
+    pagination: buildPagination(rows.length, page, limit),
+    alunos: paginatedRows,
   };
 }
 
